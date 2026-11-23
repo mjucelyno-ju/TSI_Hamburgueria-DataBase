@@ -8,9 +8,9 @@ using Npgsql;
 
 namespace HamburgueriaApp
 {
-    public partial class FormClientes : Form
+    public partial class FormInicial : Form
     {
-        // Paleta
+        // Paleta do App
         private static readonly Color Marrom = Color.FromArgb(62, 39, 35);
         private static readonly Color Mostarda = Color.FromArgb(245, 166, 35);
         private static readonly Color Creme = Color.FromArgb(250, 246, 240);
@@ -30,7 +30,7 @@ namespace HamburgueriaApp
             { "Produto Ingrediente", "SELECT * FROM produto_ingrediente" }
         };
 
-        // Nome da coluna no banco -> título amigável
+        // Nome das colunas no banco.
         private static readonly Dictionary<string, string> Titulos = new Dictionary<string, string>
         {
             { "id_clientes", "Cód. Cliente" },
@@ -58,7 +58,7 @@ namespace HamburgueriaApp
             { "valor_pago", "Valor pago" }
         };
 
-        public FormClientes()
+        public FormInicial()
         {
             InitializeComponent();
         }
@@ -184,7 +184,7 @@ namespace HamburgueriaApp
             }
         }
 
-        // Títulos amigáveis, formatos de moeda/data e destaque de validade vencida
+        //Formatos de moeda/data e destaque de validade vencida.
         private void FormatarColunas()
         {
             foreach (DataGridViewColumn col in dgvDados.Columns)

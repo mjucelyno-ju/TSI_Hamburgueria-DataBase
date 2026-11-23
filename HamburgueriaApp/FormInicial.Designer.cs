@@ -1,6 +1,6 @@
 ﻿namespace HamburgueriaApp
 {
-    partial class FormClientes
+    partial class FormInicial
     {
         /// <summary>
         /// Variável de designer necessária.
@@ -28,6 +28,7 @@
         /// </summary>
         private void InitializeComponent()
         {
+            System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(FormInicial));
             this.dgvDados = new System.Windows.Forms.DataGridView();
             this.btnCarregar = new System.Windows.Forms.Button();
             this.lblId = new System.Windows.Forms.Label();
@@ -52,7 +53,7 @@
             // 
             // btnCarregar
             // 
-            this.btnCarregar.Location = new System.Drawing.Point(417, 198);
+            this.btnCarregar.Location = new System.Drawing.Point(371, 151);
             this.btnCarregar.Name = "btnCarregar";
             this.btnCarregar.Size = new System.Drawing.Size(75, 23);
             this.btnCarregar.TabIndex = 1;
@@ -130,12 +131,12 @@
             // cmbTabelas
             // 
             this.cmbTabelas.FormattingEnabled = true;
-            this.cmbTabelas.Location = new System.Drawing.Point(385, 135);
+            this.cmbTabelas.Location = new System.Drawing.Point(346, 203);
             this.cmbTabelas.Name = "cmbTabelas";
             this.cmbTabelas.Size = new System.Drawing.Size(121, 21);
             this.cmbTabelas.TabIndex = 3;
             // 
-            // FormClientes
+            // FormInicial
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
@@ -144,9 +145,10 @@
             this.Controls.Add(this.pnlTopo);
             this.Controls.Add(this.btnCarregar);
             this.Controls.Add(this.dgvDados);
-            this.Name = "FormClientes";
+            this.Icon = ((System.Drawing.Icon)(resources.GetObject("$this.Icon")));
+            this.Name = "FormInicial";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterParent;
-            this.Text = "Clientes";
+            this.Text = "Tabela de Busca";
             this.Load += new System.EventHandler(this.FormClientes_Load);
             ((System.ComponentModel.ISupportInitialize)(this.dgvDados)).EndInit();
             this.pnlTopo.ResumeLayout(false);
