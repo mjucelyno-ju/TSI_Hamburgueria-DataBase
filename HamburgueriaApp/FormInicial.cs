@@ -82,7 +82,7 @@ namespace HamburgueriaApp
             BackColor = Creme;
             MinimumSize = new Size(700, 450);
 
-            // Cabeçalho (reaproveita o pnlTopo sem os campos não usados)
+            
             pnlTopo.Controls.Clear();
             pnlTopo.Height = 60;
             pnlTopo.Dock = DockStyle.Top;
@@ -114,6 +114,15 @@ namespace HamburgueriaApp
             btnCarregar.Cursor = Cursors.Hand;
             barra.Controls.Add(cmbTabelas);
             barra.Controls.Add(btnCarregar);
+            dgvDados.ColumnHeadersDefaultCellStyle.SelectionBackColor = Marrom;
+            dgvDados.ColumnHeadersDefaultCellStyle.SelectionForeColor = Color.White;
+            dgvDados.ColumnHeadersDefaultCellStyle.Padding = new Padding(8, 0, 8, 0);
+            dgvDados.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
+            dgvDados.GridColor = Color.FromArgb(230, 220, 205);
+            dgvDados.RowTemplate.Height = 34;
+            dgvDados.DefaultCellStyle.Padding = new Padding(8, 0, 8, 0);
+            dgvDados.DefaultCellStyle.ForeColor = Marrom;
+            StartPosition = FormStartPosition.CenterScreen;
 
             // Grid
             dgvDados.Dock = DockStyle.Fill;
@@ -137,8 +146,9 @@ namespace HamburgueriaApp
             var status = new StatusStrip();
             lblStatus = new ToolStripStatusLabel("Pronto");
             status.Items.Add(lblStatus);
+            status.BackColor = Marrom;
+            lblStatus.ForeColor = Color.White;
 
-            // Ordem importa no Dock: o Fill entra primeiro na coleção
             Controls.Clear();
             Controls.Add(dgvDados);
             Controls.Add(barra);
@@ -157,7 +167,7 @@ namespace HamburgueriaApp
 
             CarregarDados(sql);
         }
-
+        // Busca os dados no banco PostgreSQL e mostra na tabela da tela
         private void CarregarDados(string sql)
         {
             try
@@ -171,6 +181,7 @@ namespace HamburgueriaApp
                         var tabela = new DataTable();
                         da.Fill(tabela);
                         dgvDados.DataSource = tabela;
+                        dgvDados.ClearSelection();
                         FormatarColunas();
                         lblStatus.Text = tabela.Rows.Count + " registro(s) em " + cmbTabelas.Text;
                     }
@@ -190,6 +201,9 @@ namespace HamburgueriaApp
             foreach (DataGridViewColumn col in dgvDados.Columns)
             {
                 string nome = col.Name;
+
+                if (nome.StartsWith("id_") || nome == "id_item")
+                    col.FillWeight = 40;
 
                 string titulo;
                 if (Titulos.TryGetValue(nome, out titulo))
