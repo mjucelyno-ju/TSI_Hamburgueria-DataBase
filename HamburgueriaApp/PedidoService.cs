@@ -1,0 +1,230 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Data;
+using Npgsql;
+
+namespace HamburgueriaApp
+{
+    public class ItemNovoPedido
+    {
+        public int IdProduto { get; set; }
+        public int Quantidade { get; set; }
+    }
+
+    public class ResultadoPedido
+    {
+        public int IdPedido { get; set; }
+        public decimal Total { get; set; }
+    }
+
+    /// <summary>
+    /// Registra um pedido completo como UMA transação (ACID):
+    /// pedido + itens + baixa de estoque + pagamento. Ou tudo é gravado, ou nada.
+    /// </summary>
+    public static class PedidoService
+    {
+        public static ResultadoPedido RegistrarPedido(
+            int idCliente, string tipoEntrega, string formaPagamento, IList<ItemNovoPedido> itens)
+        {
+            if (itens == null || itens.Count == 0)
+                throw new ArgumentException("O pedido precisa ter pelo menos um item.");
+
+            using (var conn = Conexao.ObterConexao())
+            {
+                conn.Open();
+
+                // TCL: BEGIN
+                using (var tx = conn.BeginTransaction(IsolationLevel.ReadCommitted))
+                {
+                    try
+                    {
+                        var resultado = ExecutarPedido(conn, tx, idCliente, tipoEntrega, formaPagamento, itens);
+
+                        // TCL: COMMIT (torna tudo definitivo, de uma vez)
+                        tx.Commit();
+                        return resultado;
+                    }
+                    catch (PostgresException ex)
+                    {
+                        // TCL: ROLLBACK (desfaz tudo que foi feito desde o BEGIN)
+                        Desfazer(tx);
+                        throw new InvalidOperationException(TraduzirErro(ex), ex);
+                    }
+                    catch
+                    {
+                        Desfazer(tx);
+                        throw;
+                    }
+                }
+            }
+        }
+
+        private static ResultadoPedido ExecutarPedido(
+            NpgsqlConnection conn, NpgsqlTransaction tx,
+            int idCliente, string tipoEntrega, string formaPagamento, IList<ItemNovoPedido> itens)
+        {
+            // ISOLAMENTO: os IDs não são automáticos (usamos MAX + 1). Esta trava impede que
+            // duas vendas simultâneas calculem o mesmo número. SELECTs de outras telas continuam livres.
+            using (var cmd = Comando(conn, tx,
+                "LOCK TABLE pedidos, itens_do_pedido, pagamentos IN SHARE ROW EXCLUSIVE MODE"))
+            {
+                cmd.ExecuteNonQuery();
+            }
+
+            // O cliente existe?
+            using (var cmd = Comando(conn, tx, "SELECT 1 FROM clientes WHERE id_clientes = @c"))
+            {
+                cmd.Parameters.AddWithValue("@c", idCliente);
+                if (cmd.ExecuteScalar() == null)
+                    throw new InvalidOperationException("Cliente " + idCliente + " não encontrado.");
+            }
+
+            int idPedido = ProximoId(conn, tx, "pedidos", "id_pedidos");
+            int idItem = ProximoId(conn, tx, "itens_do_pedido", "id_item");
+            int idPagamento = ProximoId(conn, tx, "pagamentos", "id_pagamentos");
+
+            // 1) Pedido
+            using (var cmd = Comando(conn, tx,
+                "INSERT INTO pedidos (id_pedidos, id_clientes, status, tipo_de_entrega) " +
+                "VALUES (@id, @c, 'Pendente', @t)"))
+            {
+                cmd.Parameters.AddWithValue("@id", idPedido);
+                cmd.Parameters.AddWithValue("@c", idCliente);
+                cmd.Parameters.AddWithValue("@t", tipoEntrega);
+                cmd.ExecuteNonQuery();
+            }
+
+            decimal total = 0m;
+
+            foreach (var item in itens)
+            {
+                if (item.Quantidade <= 0)
+                    throw new InvalidOperationException("A quantidade deve ser maior que zero.");
+
+                // 2) O preço vem SEMPRE do banco, nunca da tela (consistência dos dados)
+                decimal preco;
+                string nomeProduto;
+                using (var cmd = Comando(conn, tx,
+                    "SELECT nome, preco, disponivel FROM produtos WHERE id_produtos = @p"))
+                {
+                    cmd.Parameters.AddWithValue("@p", item.IdProduto);
+                    using (var rd = cmd.ExecuteReader())
+                    {
+                        if (!rd.Read())
+                            throw new InvalidOperationException("Produto " + item.IdProduto + " não encontrado.");
+
+                        nomeProduto = rd.GetString(0);
+                        preco = rd.GetDecimal(1);
+
+                        if (!rd.GetBoolean(2))
+                            throw new InvalidOperationException("O produto \"" + nomeProduto + "\" está indisponível.");
+                    }
+                }
+
+                // 3) Item do pedido
+                using (var cmd = Comando(conn, tx,
+                    "INSERT INTO itens_do_pedido (id_item, id_pedidos, id_produtos, quantidade, preco_unitario) " +
+                    "VALUES (@i, @pe, @pr, @q, @pu)"))
+                {
+                    cmd.Parameters.AddWithValue("@i", idItem++);
+                    cmd.Parameters.AddWithValue("@pe", idPedido);
+                    cmd.Parameters.AddWithValue("@pr", item.IdProduto);
+                    cmd.Parameters.AddWithValue("@q", item.Quantidade);
+                    cmd.Parameters.AddWithValue("@pu", preco);
+                    cmd.ExecuteNonQuery();
+                }
+
+                // 4) Verifica o estoque para dar uma mensagem clara (qual ingrediente falta)
+                using (var cmd = Comando(conn, tx,
+                    "SELECT i.nome FROM ingredientes i " +
+                    "JOIN produto_ingrediente pri ON pri.id_ingredientes = i.id_ingredientes " +
+                    "WHERE pri.id_produtos = @p AND i.quantidade_estoque < pri.quantidade_utilizada * @q " +
+                    "LIMIT 1"))
+                {
+                    cmd.Parameters.AddWithValue("@p", item.IdProduto);
+                    cmd.Parameters.AddWithValue("@q", item.Quantidade);
+                    object faltando = cmd.ExecuteScalar();
+                    if (faltando != null)
+                        throw new InvalidOperationException(
+                            "Estoque insuficiente de \"" + faltando + "\" para " + item.Quantidade +
+                            "x " + nomeProduto + ".");
+                }
+
+                // 5) Baixa o estoque. Mesmo sem a verificação acima, o CHECK (quantidade_estoque >= 0)
+                //    do banco recusaria o UPDATE: a regra é garantida pelo próprio banco.
+                using (var cmd = Comando(conn, tx,
+                    "UPDATE ingredientes i " +
+                    "SET quantidade_estoque = i.quantidade_estoque - (pri.quantidade_utilizada * @q) " +
+                    "FROM produto_ingrediente pri " +
+                    "WHERE pri.id_ingredientes = i.id_ingredientes AND pri.id_produtos = @p"))
+                {
+                    cmd.Parameters.AddWithValue("@p", item.IdProduto);
+                    cmd.Parameters.AddWithValue("@q", item.Quantidade);
+                    cmd.ExecuteNonQuery();
+                }
+
+                total += preco * item.Quantidade;
+            }
+
+            total = Math.Round(total, 2);
+
+            // 6) Pagamento (nasce como Pendente)
+            using (var cmd = Comando(conn, tx,
+                "INSERT INTO pagamentos (id_pagamentos, id_pedidos, forma_pagamento, status_pagamento, valor_pago) " +
+                "VALUES (@id, @pe, @f, 'Pendente', @v)"))
+            {
+                cmd.Parameters.AddWithValue("@id", idPagamento);
+                cmd.Parameters.AddWithValue("@pe", idPedido);
+                cmd.Parameters.AddWithValue("@f", formaPagamento);
+                cmd.Parameters.AddWithValue("@v", total);
+                cmd.ExecuteNonQuery();
+            }
+
+            return new ResultadoPedido { IdPedido = idPedido, Total = total };
+        }
+
+        // ---------- auxiliares ----------
+
+        private static NpgsqlCommand Comando(NpgsqlConnection conn, NpgsqlTransaction tx, string sql)
+        {
+            // Todo comando da operação recebe a MESMA transação
+            return new NpgsqlCommand(sql, conn, tx);
+        }
+
+        // tabela e coluna são constantes internas (nunca vêm do usuário)
+        private static int ProximoId(NpgsqlConnection conn, NpgsqlTransaction tx, string tabela, string coluna)
+        {
+            using (var cmd = Comando(conn, tx,
+                "SELECT COALESCE(MAX(" + coluna + "), 0) + 1 FROM " + tabela))
+            {
+                return Convert.ToInt32(cmd.ExecuteScalar());
+            }
+        }
+
+        private static void Desfazer(NpgsqlTransaction tx)
+        {
+            try { tx.Rollback(); }
+            catch (Exception) { /* conexão já caiu ou transação já encerrada: o banco desfaz sozinho */ }
+        }
+
+        private static string TraduzirErro(PostgresException ex)
+        {
+            switch (ex.SqlState)
+            {
+                case "23514": // check_violation
+                    if (ex.ConstraintName != null && ex.ConstraintName.Contains("estoque"))
+                        return "Estoque insuficiente para concluir o pedido.";
+                    return "Um dado informado viola uma regra do banco (" + ex.ConstraintName + ").";
+                case "23503": // foreign_key_violation
+                    return "Referência inválida: cliente ou produto inexistente.";
+                case "23505": // unique_violation
+                    return "Registro duplicado.";
+                case "40001": // serialization_failure
+                case "40P01": // deadlock_detected
+                    return "Outra operação estava usando os mesmos dados. Tente novamente.";
+                default:
+                    return "Erro no banco de dados: " + ex.MessageText;
+            }
+        }
+    }
+}

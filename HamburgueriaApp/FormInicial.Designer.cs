@@ -39,6 +39,8 @@
             this.txtTelefone = new System.Windows.Forms.TextBox();
             this.pnlTopo = new System.Windows.Forms.Panel();
             this.cmbTabelas = new System.Windows.Forms.ComboBox();
+            this.btnPedidoTeste = new System.Windows.Forms.Button();
+            this.btnPedidoErro = new System.Windows.Forms.Button();
             ((System.ComponentModel.ISupportInitialize)(this.dgvDados)).BeginInit();
             this.pnlTopo.SuspendLayout();
             this.SuspendLayout();
@@ -53,7 +55,7 @@
             // 
             // btnCarregar
             // 
-            this.btnCarregar.Location = new System.Drawing.Point(371, 151);
+            this.btnCarregar.Location = new System.Drawing.Point(392, 151);
             this.btnCarregar.Name = "btnCarregar";
             this.btnCarregar.Size = new System.Drawing.Size(75, 23);
             this.btnCarregar.TabIndex = 1;
@@ -136,11 +138,32 @@
             this.cmbTabelas.Size = new System.Drawing.Size(121, 21);
             this.cmbTabelas.TabIndex = 3;
             // 
+            // btnPedidoTeste
+            // 
+            this.btnPedidoTeste.Location = new System.Drawing.Point(246, 151);
+            this.btnPedidoTeste.Name = "btnPedidoTeste";
+            this.btnPedidoTeste.Size = new System.Drawing.Size(119, 23);
+            this.btnPedidoTeste.TabIndex = 4;
+            this.btnPedidoTeste.Text = "Pedido de Teste";
+            this.btnPedidoTeste.UseVisualStyleBackColor = true;
+            this.btnPedidoTeste.Click += new System.EventHandler(this.btnCarregar_Click);
+            // 
+            // btnPedidoErro
+            // 
+            this.btnPedidoErro.Location = new System.Drawing.Point(511, 151);
+            this.btnPedidoErro.Name = "btnPedidoErro";
+            this.btnPedidoErro.Size = new System.Drawing.Size(112, 23);
+            this.btnPedidoErro.TabIndex = 5;
+            this.btnPedidoErro.Text = "Testar Rollback";
+            this.btnPedidoErro.UseVisualStyleBackColor = true;
+            // 
             // FormInicial
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.ClientSize = new System.Drawing.Size(800, 450);
+            this.Controls.Add(this.btnPedidoErro);
+            this.Controls.Add(this.btnPedidoTeste);
             this.Controls.Add(this.cmbTabelas);
             this.Controls.Add(this.pnlTopo);
             this.Controls.Add(this.btnCarregar);
@@ -169,6 +192,8 @@
         private System.Windows.Forms.TextBox txtTelefone;
         private System.Windows.Forms.Panel pnlTopo;
         private System.Windows.Forms.ComboBox cmbTabelas;
+        private System.Windows.Forms.Button btnPedidoTeste;
+        private System.Windows.Forms.Button btnPedidoErro;
     }
 }
 
