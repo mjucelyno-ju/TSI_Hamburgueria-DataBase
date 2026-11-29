@@ -249,7 +249,6 @@ namespace HamburgueriaApp
                 return Convert.ToInt32(cmd.ExecuteScalar());
             }
         }
-
         private static void Desfazer(NpgsqlTransaction tx)
         {
             try { tx.Rollback(); }
@@ -264,9 +263,9 @@ namespace HamburgueriaApp
                     if (ex.ConstraintName != null && ex.ConstraintName.Contains("estoque"))
                         return "Estoque insuficiente para concluir o pedido.";
                     return "Um dado informado viola uma regra do banco (" + ex.ConstraintName + ").";
-                case "23503": // foreign_key_violation
+                case "23503": // foreign_key_violation.
                     return "Referência inválida: cliente ou produto inexistente.";
-                case "23505": // unique_violation
+                case "23505": // unique_violation.
                     return "Registro duplicado.";
                 case "40001": // serialization_failure
                 case "40P01": // deadlock_detected
