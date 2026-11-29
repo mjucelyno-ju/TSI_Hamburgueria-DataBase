@@ -63,7 +63,7 @@ namespace HamburgueriaApp
             NpgsqlConnection conn, NpgsqlTransaction tx,
             int idCliente, string tipoEntrega, string formaPagamento, IList<ItemNovoPedido> itens)
         {
-            // ISOLAMENTO: os IDs não são automáticos (usamos MAX + 1). Esta trava impede que
+            // ISOLAMENTO: quando a coluna de ID não é automática, usamos MAX + 1. Esta trava impede que
             // duas vendas simultâneas calculem o mesmo número. SELECTs de outras telas continuam livres.
             using (var cmd = Comando(conn, tx,
                 "LOCK TABLE pedidos, itens_do_pedido, pagamentos IN SHARE ROW EXCLUSIVE MODE"))
@@ -79,20 +79,15 @@ namespace HamburgueriaApp
                     throw new InvalidOperationException("Cliente " + idCliente + " não encontrado.");
             }
 
-            int idPedido = ProximoId(conn, tx, "pedidos", "id_pedidos");
-            int idItem = ProximoId(conn, tx, "itens_do_pedido", "id_item");
-            int idPagamento = ProximoId(conn, tx, "pagamentos", "id_pagamentos");
-
             // 1) Pedido
-            using (var cmd = Comando(conn, tx,
-                "INSERT INTO pedidos (id_pedidos, id_clientes, status, tipo_de_entrega) " +
-                "VALUES (@id, @c, 'Pendente', @t)"))
-            {
-                cmd.Parameters.AddWithValue("@id", idPedido);
-                cmd.Parameters.AddWithValue("@c", idCliente);
-                cmd.Parameters.AddWithValue("@t", tipoEntrega);
-                cmd.ExecuteNonQuery();
-            }
+            int idPedido = Inserir(conn, tx, "pedidos", "id_pedidos",
+                "id_clientes, status, tipo_de_entrega",
+                "@c, 'Pendente', @t",
+                p =>
+                {
+                    p.AddWithValue("@c", idCliente);
+                    p.AddWithValue("@t", tipoEntrega);
+                });
 
             decimal total = 0m;
 
@@ -116,23 +111,24 @@ namespace HamburgueriaApp
                         nomeProduto = rd.GetString(0);
                         preco = rd.GetDecimal(1);
 
-                        if (!rd.GetBoolean(2))
+                        // Convert.ToBoolean aceita tanto boolean quanto 0/1
+                        if (!Convert.ToBoolean(rd.GetValue(2)))
                             throw new InvalidOperationException("O produto \"" + nomeProduto + "\" está indisponível.");
                     }
                 }
 
                 // 3) Item do pedido
-                using (var cmd = Comando(conn, tx,
-                    "INSERT INTO itens_do_pedido (id_item, id_pedidos, id_produtos, quantidade, preco_unitario) " +
-                    "VALUES (@i, @pe, @pr, @q, @pu)"))
-                {
-                    cmd.Parameters.AddWithValue("@i", idItem++);
-                    cmd.Parameters.AddWithValue("@pe", idPedido);
-                    cmd.Parameters.AddWithValue("@pr", item.IdProduto);
-                    cmd.Parameters.AddWithValue("@q", item.Quantidade);
-                    cmd.Parameters.AddWithValue("@pu", preco);
-                    cmd.ExecuteNonQuery();
-                }
+                decimal precoItem = preco;
+                Inserir(conn, tx, "itens_do_pedido", "id_item",
+                    "id_pedidos, id_produtos, quantidade, preco_unitario",
+                    "@pe, @pr, @q, @pu",
+                    p =>
+                    {
+                        p.AddWithValue("@pe", idPedido);
+                        p.AddWithValue("@pr", item.IdProduto);
+                        p.AddWithValue("@q", item.Quantidade);
+                        p.AddWithValue("@pu", precoItem);
+                    });
 
                 // 4) Verifica o estoque para dar uma mensagem clara (qual ingrediente falta)
                 using (var cmd = Comando(conn, tx,
@@ -169,16 +165,16 @@ namespace HamburgueriaApp
             total = Math.Round(total, 2);
 
             // 6) Pagamento (nasce como Pendente)
-            using (var cmd = Comando(conn, tx,
-                "INSERT INTO pagamentos (id_pagamentos, id_pedidos, forma_pagamento, status_pagamento, valor_pago) " +
-                "VALUES (@id, @pe, @f, 'Pendente', @v)"))
-            {
-                cmd.Parameters.AddWithValue("@id", idPagamento);
-                cmd.Parameters.AddWithValue("@pe", idPedido);
-                cmd.Parameters.AddWithValue("@f", formaPagamento);
-                cmd.Parameters.AddWithValue("@v", total);
-                cmd.ExecuteNonQuery();
-            }
+            decimal valorPago = total;
+            Inserir(conn, tx, "pagamentos", "id_pagamentos",
+                "id_pedidos, forma_pagamento, status_pagamento, valor_pago",
+                "@pe, @f, 'Pendente', @v",
+                p =>
+                {
+                    p.AddWithValue("@pe", idPedido);
+                    p.AddWithValue("@f", formaPagamento);
+                    p.AddWithValue("@v", valorPago);
+                });
 
             return new ResultadoPedido { IdPedido = idPedido, Total = total };
         }
@@ -191,7 +187,60 @@ namespace HamburgueriaApp
             return new NpgsqlCommand(sql, conn, tx);
         }
 
-        // tabela e coluna são constantes internas (nunca vêm do usuário)
+        // Insere uma linha e devolve o ID dela.
+        // - Se a coluna de ID é gerada pelo banco (IDENTITY / SERIAL / DEFAULT): não informa o ID
+        //   e recupera o gerado com RETURNING.
+        // - Se não é: calcula MAX + 1 (protegido pela trava LOCK TABLE).
+        // tabela, colunaId, colunas e valores são constantes internas (nunca vêm do usuário).
+        private static int Inserir(NpgsqlConnection conn, NpgsqlTransaction tx,
+            string tabela, string colunaId, string colunas, string valores,
+            Action<NpgsqlParameterCollection> parametros)
+        {
+            bool automatico = ColunaGeraIdSozinha(conn, tx, tabela, colunaId);
+            int novoId = 0;
+            string sql;
+
+            if (automatico)
+            {
+                sql = "INSERT INTO " + tabela + " (" + colunas + ") VALUES (" + valores + ") " +
+                      "RETURNING " + colunaId;
+            }
+            else
+            {
+                novoId = ProximoId(conn, tx, tabela, colunaId);
+                sql = "INSERT INTO " + tabela + " (" + colunaId + ", " + colunas + ") " +
+                      "VALUES (@novo_id, " + valores + ")";
+            }
+
+            using (var cmd = Comando(conn, tx, sql))
+            {
+                parametros(cmd.Parameters);
+
+                if (automatico)
+                    return Convert.ToInt32(cmd.ExecuteScalar());
+
+                cmd.Parameters.AddWithValue("@novo_id", novoId);
+                cmd.ExecuteNonQuery();
+                return novoId;
+            }
+        }
+
+        private static bool ColunaGeraIdSozinha(NpgsqlConnection conn, NpgsqlTransaction tx,
+            string tabela, string coluna)
+        {
+            using (var cmd = Comando(conn, tx,
+                "SELECT 1 FROM information_schema.columns " +
+                "WHERE table_schema NOT IN ('pg_catalog', 'information_schema') " +
+                "AND table_name = @t AND column_name = @c " +
+                "AND (is_identity = 'YES' OR column_default IS NOT NULL) " +
+                "LIMIT 1"))
+            {
+                cmd.Parameters.AddWithValue("@t", tabela);
+                cmd.Parameters.AddWithValue("@c", coluna);
+                return cmd.ExecuteScalar() != null;
+            }
+        }
+
         private static int ProximoId(NpgsqlConnection conn, NpgsqlTransaction tx, string tabela, string coluna)
         {
             using (var cmd = Comando(conn, tx,
