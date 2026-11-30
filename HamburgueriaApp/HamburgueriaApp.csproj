@@ -84,12 +84,12 @@
     <Compile Include="FormInicial.Designer.cs">
       <DependentUpon>FormInicial.cs</DependentUpon>
     </Compile>
+    <Compile Include="FormInicial.Transacoes.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="PedidoService.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
-    <Compile Include="Trasaçoes.cs">
-      <SubType>Form</SubType>
-    </Compile>
     <EmbeddedResource Include="FormInicial.resx">
       <DependentUpon>FormInicial.cs</DependentUpon>
     </EmbeddedResource>

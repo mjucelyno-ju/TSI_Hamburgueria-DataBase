@@ -123,7 +123,6 @@ namespace HamburgueriaApp
         {
             using (var conn = Conexao.ObterConexao())
             {
-
                 conn.Open();
                 using (var cmd = new Npgsql.NpgsqlCommand(sql, conn))
                 {

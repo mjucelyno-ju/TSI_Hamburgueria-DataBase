@@ -27,7 +27,8 @@ namespace HamburgueriaApp
             { "Pedidos",             "SELECT * FROM pedidos ORDER BY id_pedidos" },
             { "Itens do Pedido",     "SELECT * FROM itens_do_pedido ORDER BY id_item" },
             { "Pagamentos",          "SELECT * FROM pagamentos ORDER BY id_pagamentos" },
-            { "Produto Ingrediente", "SELECT * FROM produto_ingrediente" }
+            { "Produto Ingrediente", "SELECT * FROM produto_ingrediente" },
+            {"Pedidos com Total",   "SELECT * FROM pedidos_com_total ORDER BY id_pedidos" }
         };
 
         // Nome das colunas no banco.
@@ -55,7 +56,8 @@ namespace HamburgueriaApp
             { "forma_pagamento", "Forma de pagamento" },
             { "status_pagamento", "Status do pagamento" },
             { "data_pagamento", "Data do pagamento" },
-            { "valor_pago", "Valor pago" }
+            { "valor_pago", "Valor pago" },
+            {"valor_total", "Valor total" }
         };
 
         public FormInicial()
@@ -214,6 +216,7 @@ namespace HamburgueriaApp
                     case "preco":
                     case "preco_unitario":
                     case "valor_pago":
+                    case "valor_total":
                         col.DefaultCellStyle.Format = "C2";
                         col.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
                         break;
