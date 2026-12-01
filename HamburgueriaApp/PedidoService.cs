@@ -5,22 +5,21 @@ using Npgsql;
 
 namespace HamburgueriaApp
 {
+    // Guarda os dados dos produtos adicionados ao pedido.
     public class ItemNovoPedido
     {
         public int IdProduto { get; set; }
         public int Quantidade { get; set; }
     }
-
+    
+    // Armazena o número do pedido e o valor total.
     public class ResultadoPedido
     {
         public int IdPedido { get; set; }
         public decimal Total { get; set; }
     }
 
-    /// <summary>
-    /// Registra um pedido completo como UMA transação (ACID):
-    /// pedido + itens + baixa de estoque + pagamento. Ou tudo é gravado, ou nada.
-    /// </summary>
+    // Responsável por registrar o pedido e salvar todas as informações no banco.
     public static class PedidoService
     {
         public static ResultadoPedido RegistrarPedido(

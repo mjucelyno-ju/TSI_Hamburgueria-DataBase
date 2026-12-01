@@ -126,7 +126,7 @@ namespace HamburgueriaApp
             dgvDados.DefaultCellStyle.ForeColor = Marrom;
             StartPosition = FormStartPosition.CenterScreen;
 
-            // Grid
+            // Grid do app
             dgvDados.Dock = DockStyle.Fill;
             dgvDados.BorderStyle = BorderStyle.None;
             dgvDados.BackgroundColor = Creme;

@@ -5,19 +5,16 @@ using System.Windows.Forms;
 
 namespace HamburgueriaApp
 {
-    // Continuação da classe FormInicial (partial).
-    // Cria os dois botões de teste POR CÓDIGO, no painel do topo (pnlTopo).
-    // Não precisa mexer no Designer nem ligar eventos na janela Propriedades.
+    // Parte da classe FormInicial, onde são criados os botões de teste.
     public partial class FormInicial
     {
-        // OnLoad roda DEPOIS do evento Load do formulário. Assim, nada que o Load faça
-        // (como reorganizar os controles) consegue apagar os botões.
+        // Executa depois que o formulário é carregado.
         protected override void OnLoad(EventArgs e)
         {
             base.OnLoad(e);
             CriarBotoesTransacao();
         }
-
+        // Cria os botões de transação no painel superior.
         private void CriarBotoesTransacao()
         {
             Button btnTeste = NovoBotaoTopo("Pedido de teste");
@@ -51,8 +48,8 @@ namespace HamburgueriaApp
             return b;
         }
 
-        // BOTÃO 1 - Pedido válido: termina em COMMIT.
-        // ATENÇÃO: grava de verdade (pedido, itens, pagamento e baixa de estoque).
+        // Botão 1 - Faz o cadastro do pedido.
+        // Se tudo der certo, as informações são salvas no banco de dados.
         private void PedidoTeste_Click(object sender, EventArgs e)
         {
             try
@@ -80,8 +77,9 @@ namespace HamburgueriaApp
             }
         }
 
-        // BOTÃO 2 - Falha provocada no meio da transação: termina em ROLLBACK.
-        // O item 1 é válido, o item 2 (produto 99999) não existe. Nada pode ficar gravado.
+        // Botão 2 - Teste de erro na transação.
+        // Como o segundo produto não existe, a transação é desfeita
+        // e nenhum dos itens é salvo no banco.
         private void PedidoErro_Click(object sender, EventArgs e)
         {
             int pedidosAntes = Contar("SELECT COUNT(*) FROM pedidos");

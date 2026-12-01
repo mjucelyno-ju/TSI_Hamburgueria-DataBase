@@ -8,9 +8,8 @@ namespace HamburgueriaApp
 {
     internal static class Program
     {
-        /// <summary>
-        /// Ponto de entrada principal para o aplicativo.
-        /// </summary>
+       
+        // Ponto de entrada principal para o aplicativo.
         [STAThread]
         static void Main()
         {
